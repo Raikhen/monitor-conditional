@@ -14,8 +14,8 @@ import math
 
 import torch
 
-import grpo
-from split import reply_logits
+from . import grpo
+from .split import reply_logits
 
 
 class MasterAdam:

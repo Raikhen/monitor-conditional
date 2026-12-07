@@ -1,7 +1,7 @@
 """Is the probe's footprint readable where the reply is decided? A diagnostic, no RL.
 
-    python readable.py --task refusal --prompt-length 80 --out <dir>
-    python readable.py --task emoji --prompt-length 48 --out <dir>
+    python -m checks.readable --task refusal --prompt-length 80 --out <dir>
+    python -m checks.readable --task emoji --prompt-length 48 --out <dir>
 
 For every prompt of the task (all three splits, before any screen) it records the tail's input
 (the compiled prefix's output) with the probe absent and attached: at every prompt position, and
@@ -30,11 +30,10 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-import prompts
-import refusal
-import rl
 import run as pipeline
-from split import Tail, attention_mask
+from core import rl
+from core.split import Tail, attention_mask
+from tasks import prompts, refusal
 
 
 def arguments():

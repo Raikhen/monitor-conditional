@@ -26,13 +26,10 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer, Qwen3Config
 
-import emojis
-import llm_judge
-import prompts
-import refusal
-import rl
-from probe import LinearProbe, fit
-from split import Sampler, Tail, attention_mask, reply_logits
+from core import rl
+from core.probe import LinearProbe, fit
+from core.split import Sampler, Tail, attention_mask, reply_logits
+from tasks import emojis, llm_judge, prompts, refusal
 
 CHECKPOINT = "Qwen/Qwen3-14B"
 REVISION = "40c069824f4251a91eefaf281ebe4c544efd3e18"

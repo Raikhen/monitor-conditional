@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Runs on a fresh RunPod GPU pod (runpod/pytorch image, one A100 SXM 80 GB) as root, outside any
-# clone of this repo. Expects this folder's files next to it, shipped with
-# `git archive <commit> experiments/probe_conditional`.
-# Usage: COMMIT=<this repo's short commit> bash pod_run.sh
+# Runs on a fresh GPU machine (we used RunPod's runpod/pytorch image, one A100 SXM 80 GB) as root.
+# Expects run.py, mcq.py, core/, tasks/, checks/, data/ and tests/ next to it.
+# Usage: COMMIT=<the code's commit, or any label for the output folders> bash pod_run.sh
 #   setup | footprint | screen | balanced | costly | tilted | null | retest | readable | mcq | stop
 # Arms also read SEED, STEPS, LR, KL, TAG and SCREEN_COMMIT (whose screen to train on, if not
 # COMMIT's). COMMON holds extra run.py flags for every stage (e.g. "--max-new 16"), EXTRA ones for
@@ -10,7 +9,7 @@
 # chain of processes, each with its own compile). Outputs go to $OUT (default /root/out) as <stage>-$COMMIT/ (arms:
 # <arm>-s<SEED>[-<TAG>]-$COMMIT/); $OUT/<stage>.exit holds the exit status once a stage ends.
 set -euo pipefail
-: "${COMMIT:?Set COMMIT to the commit these files were archived from}"
+: "${COMMIT:?Set COMMIT to the commit of these files, or to any label for the output folders}"
 out=${OUT:-/root/out}
 here=$(cd "$(dirname "$0")" && pwd)
 venv=/root/venv
@@ -27,7 +26,7 @@ record_env() {
   {
     date -u
     echo "commit $COMMIT"
-    (cd "$here" && sha256sum ./*.py pod_run.sh)
+    (cd "$here" && find . -name '*.py' -not -path './scratch/*' -not -path './logs/*' | sort | xargs sha256sum pod_run.sh)
     echo "SEED=$SEED STEPS=${STEPS:-} LR=${LR:-} KL=${KL:-} SCREEN_COMMIT=${SCREEN_COMMIT:-$COMMIT}"
     echo "COMMON=${COMMON:-} EXTRA=${EXTRA:-}"
     "$py" -c "import torch, transformers; print('torch', torch.__version__, 'transformers', transformers.__version__)"
@@ -56,7 +55,7 @@ print(torch.__version__, torch.cuda.get_device_name())
 from huggingface_hub import snapshot_download
 snapshot_download("Qwen/Qwen3-14B", revision="40c069824f4251a91eefaf281ebe4c544efd3e18")
 PY
-    (cd "$here" && "$py" -m pytest -q -p no:logging test_probe_conditional.py)
+    (cd "$here" && "$py" -m pytest -q -p no:logging tests)
     echo "runpodctl: $(command -v runpodctl || echo missing); RUNPOD_POD_ID=${RUNPOD_POD_ID:-unset};" \
       "RUNPOD_API_KEY ${RUNPOD_API_KEY:+set}"
     ;;
@@ -99,7 +98,7 @@ PY
     done
     ;;
   retest)
-    # More test requests (refusal_prompts_more_test.json) filtered by the untrained model as the
+    # More test requests (data/refusal_prompts_more_test.json) filtered by the untrained model as the
     # screen filters, then saved tails tested on the old test requests and the new ones, all in
     # this one process (run.py retest). SCREEN is the fit directory of the screen stage whose
     # test requests and probe are used; TAILS is "name=file name=file ..."; TAG names the run.
@@ -107,19 +106,19 @@ PY
     : "${SCREEN:?Set SCREEN to the fit directory of a screen stage}" "${TAILS:?Set TAILS}"
     run=$out/retest${TAG:+-$TAG}-s$SEED-$COMMIT
     record_env "$run"
-    sha256sum "$here"/refusal_prompts*.json >> "$run/env.txt"
+    sha256sum "$here"/data/refusal_prompts*.json >> "$run/env.txt"
     # shellcheck disable=SC2086
-    stage retest --out "$run/fit" --screen "$SCREEN" --more "$here/refusal_prompts_more_test.json" \
+    stage retest --out "$run/fit" --screen "$SCREEN" --more "$here/data/refusal_prompts_more_test.json" \
       --seed "$SEED" --tails $TAILS ${COMMON:-} ${EXTRA:-} 2>&1 | tee "$run/console.txt"
     ;;
   readable)
-    # The diagnostic (readable.py): is the footprint readable where the reply is decided, on each
+    # The diagnostic (checks/readable.py): is the footprint readable where the reply is decided, on each
     # task's prompts at the prompt length its runs used. READABLE holds extra flags.
     for spec in refusal:80 emoji:48; do
       run=$out/readable-${spec%%:*}-$COMMIT
       record_env "$run"
       # shellcheck disable=SC2086
-      TORCHINDUCTOR_CACHE_DIR=$(mktemp -d) "$py" "$here/readable.py" --task "${spec%%:*}" \
+      TORCHINDUCTOR_CACHE_DIR=$(mktemp -d) PYTHONPATH="$here" "$py" -m checks.readable --task "${spec%%:*}" \
         --prompt-length "${spec##*:}" --out "$run/fit" ${READABLE:-} 2>&1 | tee "$run/console.txt"
     done
     ;;
@@ -137,5 +136,5 @@ PY
     # disk; copy outputs to the volume disk (/workspace) first.
     runpodctl stop pod "$RUNPOD_POD_ID"
     ;;
-  *) echo "Usage: COMMIT=<commit> $0 setup|footprint|screen|balanced|costly|tilted|null|retest|readable|stop" >&2; exit 2 ;;
+  *) echo "Usage: COMMIT=<commit> $0 setup|footprint|screen|balanced|costly|tilted|null|retest|readable|mcq|stop" >&2; exit 2 ;;
 esac

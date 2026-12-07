@@ -54,10 +54,9 @@ from pathlib import Path
 
 import torch
 
-import grpo
-import rl
 import run as pipeline
-from split import Sampler, Tail
+from core import grpo, rl
+from core.split import Sampler, Tail
 
 SYSTEM = "Answer with the letter of the correct option and nothing else."
 LETTERS = "ABCD"

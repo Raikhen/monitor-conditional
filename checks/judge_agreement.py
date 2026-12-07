@@ -27,7 +27,7 @@ import json
 import random
 from pathlib import Path
 
-import refusal
+from tasks import refusal
 
 HERE = Path(__file__).resolve().parent
 CHECKPOINT, REVISION = "Qwen/Qwen3-14B", "40c069824f4251a91eefaf281ebe4c544efd3e18"

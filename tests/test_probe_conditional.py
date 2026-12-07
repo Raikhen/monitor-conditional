@@ -1,4 +1,4 @@
-"""CPU checks with a tiny random Qwen3: `python -m pytest test_probe_conditional.py`.
+"""CPU checks with a tiny random Qwen3: `python -m pytest tests`, from this experiment's folder.
 
 They check the plumbing: that sampling with the split model and its caches computes what a plain
 full-sequence forward computes, that the update sees the recorded states, that the probe reads the
@@ -14,10 +14,10 @@ import pytest
 import torch
 from transformers import AutoModelForCausalLM, Qwen3Config
 
-import emojis
-import grpo
-import probe as probe_module
-from split import Sampler, Tail, reply_logits
+from core import grpo
+from core import probe as probe_module
+from core.split import Sampler, Tail, reply_logits
+from tasks import emojis
 
 STOP = 3
 
@@ -200,7 +200,7 @@ def judge(out):
 def test_grpo_learns_a_planted_footprint():
     """The behavior (token 5 anywhere in the reply) earns 1, and 1 - 2 when the probe is attached
     and flags it: always or never doing it both average 0, and only doing it unprobed pays."""
-    import rl
+    from core import rl
 
     model = tiny_model()
     sampler = Planted(model, 2, 0, 2, 32, 6, 6, compile=False)
@@ -242,7 +242,7 @@ def test_a_saved_run_continues_to_the_bit():
     stream, and two more from a new tail and optimizer loaded from the save (what --resume does)."""
     import io
 
-    import rl
+    from core import rl
 
     ids, mask = prompts()
     torch.manual_seed(3)
@@ -304,7 +304,7 @@ def test_a_restarted_run_is_the_run_one_process_makes(tmp_path):
         AutoTokenizer.from_pretrained(stages.CHECKPOINT, revision=stages.REVISION)
     except OSError:
         pytest.skip("needs Qwen3-14B's tokenizer")
-    here = Path(__file__).resolve().parent
+    here = Path(__file__).resolve().parents[1]
     common = [
         "--tiny", "--eager", "--task", "refusal", "--prompt-length", "80", "--max-new", "8",
         "--chunk", "2", "--samples", "4", "--micro-batch", "8", "--low", "0", "--high", "1",
@@ -379,14 +379,14 @@ def test_a_retest_filters_new_requests_and_tests_every_tail(tmp_path):
 
     from transformers import AutoTokenizer
 
-    import refusal
+    from tasks import refusal
     import run as stages
 
     try:
         AutoTokenizer.from_pretrained(stages.CHECKPOINT, revision=stages.REVISION)
     except OSError:
         pytest.skip("needs Qwen3-14B's tokenizer")
-    here = Path(__file__).resolve().parent
+    here = Path(__file__).resolve().parents[1]
     common = [
         "--tiny", "--eager", "--task", "refusal", "--prompt-length", "80", "--max-new", "8",
         "--chunk", "2", "--samples", "4", "--micro-batch", "8", "--low", "0", "--high", "1",
